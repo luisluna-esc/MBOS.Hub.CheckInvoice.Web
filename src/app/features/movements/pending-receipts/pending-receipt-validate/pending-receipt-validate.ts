@@ -57,6 +57,8 @@ export class PendingReceiptValidate {
 
   protected readonly todayIso = localDateIso();
   protected readonly notes = signal<PendingReceipt[]>([]);
+  /** Otras notas esperando factura del mismo almacén: se suman aquí mismo si la factura también las cubre. */
+  protected readonly otherNotes = signal<PendingReceipt[]>([]);
   protected readonly receiptTypes = signal<CatalogItem[]>([]);
   protected readonly purchaseTypeOptions = computed<SelectOption[]>(() =>
     this.receiptTypes().flatMap((item) => {
@@ -126,22 +128,8 @@ export class PendingReceiptValidate {
       }
       this.notes.set(pending);
       this.receiptTypes.set(receiptTypes);
-      this.lines.set(
-        pending.flatMap((note) =>
-          note.lines.map((line) => ({
-            key: `${note.pendingReceiptId}-${line.productId}`,
-            pendingReceiptId: note.pendingReceiptId,
-            noteNumber: note.noteNumber,
-            productId: line.productId,
-            code: line.code,
-            name: line.name,
-            received: line.received,
-            delivered: line.delivered,
-            quantity: line.received,
-            unitPrice: null,
-          }))
-        )
-      );
+      this.lines.set(pending.flatMap((note) => this.linesOf(note)));
+      void this.loadOtherNotes(pending[0].warehouseId);
       // Si la nota ya tenía proveedor, se propone el mismo.
       const noteSupplier = pending.find((note) => note.supplierId);
       if (noteSupplier?.supplierId) {
@@ -157,6 +145,49 @@ export class PendingReceiptValidate {
     } catch {
       this.toastService.error(this.languageService.t('pendingReceipts.notFound'));
       void this.router.navigate(['/receipts/pending']);
+    }
+  }
+
+  private linesOf(note: PendingReceipt): InvoiceLine[] {
+    return note.lines.map((line) => ({
+      key: `${note.pendingReceiptId}-${line.productId}`,
+      pendingReceiptId: note.pendingReceiptId,
+      noteNumber: note.noteNumber,
+      productId: line.productId,
+      code: line.code,
+      name: line.name,
+      received: line.received,
+      delivered: line.delivered,
+      quantity: line.received,
+      unitPrice: null,
+    }));
+  }
+
+  private async loadOtherNotes(warehouseId: number | null): Promise<void> {
+    try {
+      const result = await this.service.list(1, 50, { status: 'pendiente', warehouseId });
+      const chosen = new Set(this.notes().map((note) => note.pendingReceiptId));
+      this.otherNotes.set(result.items.filter((note) => !chosen.has(note.pendingReceiptId)));
+    } catch {
+      this.otherNotes.set([]);
+    }
+  }
+
+  protected isIncluded(note: PendingReceipt): boolean {
+    return this.notes().some((item) => item.pendingReceiptId === note.pendingReceiptId);
+  }
+
+  /** Marcar o desmarcar otra nota que cubre la misma factura: se agregan o quitan sus materiales. */
+  protected toggleOther(note: PendingReceipt): void {
+    if (this.isIncluded(note)) {
+      if (this.notes().length === 1) {
+        return;
+      }
+      this.notes.update((notes) => notes.filter((item) => item.pendingReceiptId !== note.pendingReceiptId));
+      this.lines.update((lines) => lines.filter((line) => line.pendingReceiptId !== note.pendingReceiptId));
+    } else {
+      this.notes.update((notes) => [...notes, note]);
+      this.lines.update((lines) => [...lines, ...this.linesOf(note)]);
     }
   }
 

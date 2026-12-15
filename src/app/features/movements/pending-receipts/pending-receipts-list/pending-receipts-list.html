@@ -53,23 +53,6 @@
     </button>
   </div>
 
-  @if (canManage() && status() === 'pendiente' && notes().length > 0) {
-    <!-- Unir factura: se marcan las notas que cubre (del mismo almacén). -->
-    <div class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent bg-surface p-3">
-      <p class="text-sm text-muted-foreground">{{ 'pendingReceipts.selectHint' | translate }}</p>
-      <button
-        type="button"
-        class="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors"
-        [class.cursor-not-allowed]="selected().size === 0"
-        [class.opacity-50]="selected().size === 0"
-        [disabled]="selected().size === 0"
-        (click)="joinInvoice()"
-      >
-        {{ 'pendingReceipts.joinInvoice' | translate: { count: selected().size } }}
-      </button>
-    </div>
-  }
-
   @if (loading()) {
     <app-loading-skeleton variant="cards" [count]="3" />
   } @else if (notes().length === 0) {
@@ -79,22 +62,10 @@
   } @else {
     @for (note of notes(); track note.pendingReceiptId) {
       <article
-        class="flex flex-col gap-3 rounded-lg border bg-surface p-4"
-        [class.border-accent]="selected().has(note.pendingReceiptId)"
-        [class.border-border]="!selected().has(note.pendingReceiptId)"
+        class="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
       >
         <header class="flex flex-wrap items-start justify-between gap-3">
           <div class="flex items-start gap-3">
-            @if (canManage() && note.status === 'pendiente') {
-              <input
-                type="checkbox"
-                class="mt-1 size-4 accent-[var(--color-accent)]"
-                [attr.aria-label]="'pendingReceipts.selectNote' | translate: { note: note.noteNumber }"
-                [checked]="selected().has(note.pendingReceiptId)"
-                [disabled]="!canSelect(note)"
-                (change)="toggle(note)"
-              />
-            }
             <div class="flex flex-col gap-0.5">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-base font-semibold text-foreground">{{ note.noteNumber }}</span>
@@ -152,6 +123,14 @@
               {{ 'pendingReceipts.printNote' | translate }}
             </button>
           @if (canManage() && note.status === 'pendiente') {
+              <!-- Lo principal: cuando llega la factura, un clic y se registra (sin marcar casillas). -->
+              <button
+                type="button"
+                class="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors"
+                (click)="joinInvoice(note)"
+              >
+                {{ 'pendingReceipts.joinInvoice' | translate }}
+              </button>
               @if (hasRemaining(note)) {
                 <a
                   [routerLink]="['/receipts/pending', note.pendingReceiptId, 'deliver']"

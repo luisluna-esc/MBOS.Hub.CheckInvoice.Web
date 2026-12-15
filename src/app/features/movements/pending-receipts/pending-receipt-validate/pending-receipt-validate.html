@@ -14,7 +14,7 @@
       <h1 class="text-xl font-semibold text-foreground">
         {{ 'pendingReceipts.validate.title' | translate }}
         @for (note of notes(); track note.pendingReceiptId; let last = $last) {
-          <span class="font-normal text-muted-foreground">{{ note.noteNumber }}{{ last ? '' : ',' }}</span>
+          <span class="font-normal text-muted-foreground">{{ note.noteNumber }}{{ last ? '' : ', ' }}</span>
         }
       </h1>
       <p class="text-sm text-muted-foreground">{{ 'pendingReceipts.validate.hint' | translate }}</p>
@@ -74,6 +74,32 @@
       </label>
     </div>
   </div>
+
+  @if (otherNotes().length > 0) {
+    <!-- Una sola factura para varias notas (ej. la imprenta factura a fin de mes): se marcan aquí mismo. -->
+    <div class="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4">
+      <h3 class="text-sm font-semibold text-foreground">{{ 'pendingReceipts.validate.otherNotes' | translate }}</h3>
+      <p class="text-xs text-muted-foreground">{{ 'pendingReceipts.validate.otherNotesHint' | translate }}</p>
+      <div class="flex flex-col gap-1.5">
+        @for (other of otherNotes(); track other.pendingReceiptId) {
+          <label
+            class="flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm transition-colors hover:bg-background"
+            [class.border-accent]="isIncluded(other)"
+            [class.border-border]="!isIncluded(other)"
+          >
+            <input type="checkbox" class="size-4 accent-[var(--color-accent)]" [checked]="isIncluded(other)" (change)="toggleOther(other)" />
+            <span class="font-medium text-foreground">{{ other.noteNumber }}</span>
+            <span class="min-w-0 truncate text-xs text-muted-foreground">
+              {{ 'pendingReceipts.receivedOn' | translate: { date: other.receivedDate.slice(8, 10) + '/' + other.receivedDate.slice(5, 7) + '/' + other.receivedDate.slice(0, 4) } }}
+              @if (other.supplierName) {
+                · {{ other.supplierName }}
+              }
+            </span>
+          </label>
+        }
+      </div>
+    </div>
+  }
 
   <div class="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
     <h3 class="text-sm font-semibold text-foreground">{{ 'pendingReceipts.validate.lines' | translate }}</h3>

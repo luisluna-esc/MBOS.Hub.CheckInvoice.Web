@@ -75,11 +75,6 @@ export class PendingReceiptsList {
   protected readonly pageNumber = signal(1);
   protected readonly totalPages = computed(() => Math.max(1, Math.ceil(this.totalRecords() / PAGE_SIZE)));
 
-  /** Notas marcadas para unir una misma factura (solo pendientes y del mismo almacén). */
-  protected readonly selected = signal<Set<number>>(new Set());
-  protected readonly selectedNotes = computed(() => this.notes().filter((note) => this.selected().has(note.pendingReceiptId)));
-  protected readonly selectedWarehouseId = computed(() => this.selectedNotes()[0]?.warehouseId ?? null);
-
   constructor() {
     void this.loadCatalogs();
     void this.load();
@@ -104,9 +99,6 @@ export class PendingReceiptsList {
       const result = await this.service.list(this.pageNumber(), PAGE_SIZE, this.filters());
       this.notes.set(result.items);
       this.totalRecords.set(result.totalRecords);
-      // Lo marcado que ya no está en la lista (o dejó de estar pendiente) se desmarca.
-      const visible = new Set(result.items.filter((note) => note.status === 'pendiente').map((note) => note.pendingReceiptId));
-      this.selected.update((current) => new Set([...current].filter((id) => visible.has(id))));
     } catch (error) {
       this.toastService.error(this.languageService.t('pendingReceipts.loadError'), apiError(error));
     } finally {
@@ -124,28 +116,9 @@ export class PendingReceiptsList {
     void this.load();
   }
 
-  protected canSelect(note: PendingReceipt): boolean {
-    const warehouseId = this.selectedWarehouseId();
-    return note.status === 'pendiente' && (warehouseId === null || warehouseId === note.warehouseId || this.selected().has(note.pendingReceiptId));
-  }
-
-  protected toggle(note: PendingReceipt): void {
-    this.selected.update((current) => {
-      const next = new Set(current);
-      if (next.has(note.pendingReceiptId)) {
-        next.delete(note.pendingReceiptId);
-      } else {
-        next.add(note.pendingReceiptId);
-      }
-      return next;
-    });
-  }
-
-  protected joinInvoice(): void {
-    const ids = [...this.selected()];
-    if (ids.length > 0) {
-      void this.router.navigate(['/receipts/pending/validate'], { queryParams: { ids: ids.join(',') } });
-    }
+  /** Llegó la factura de esta nota: se registra directo (en esa pantalla se pueden sumar otras notas). */
+  protected joinInvoice(note: PendingReceipt): void {
+    void this.router.navigate(['/receipts/pending/validate'], { queryParams: { ids: note.pendingReceiptId } });
   }
 
   protected activeDeliveries(note: PendingReceipt): PendingDelivery[] {
